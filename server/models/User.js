@@ -55,6 +55,16 @@ userSchema.pre('save', async function (next) {
 
 // Method: match password
 userSchema.methods.matchPassword = async function (enteredPassword) {
+  if (!this.password) return false;
+  // If password was stored plaintext (e.g. from seed or import), check and upgrade to bcrypt hash
+  if (!this.password.startsWith('$2')) {
+    if (this.password === enteredPassword) {
+      this.password = enteredPassword; // pre('save') hook will hash this on save
+      await this.save();
+      return true;
+    }
+    return false;
+  }
   return await bcrypt.compare(enteredPassword, this.password);
 };
 

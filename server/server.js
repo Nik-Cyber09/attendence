@@ -6,10 +6,14 @@ const path = require("path");
 const connectDB = require("./config/db");
 
 // Load environment variables
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, ".env") });
 
-// Connect to MongoDB
-connectDB();
+// Keep the app shell available before database credentials are configured.
+if (process.env.MONGO_URI) {
+  connectDB();
+} else {
+  console.warn("MONGO_URI is not configured; database-backed features are unavailable.");
+}
 
 const app = express();
 
@@ -39,10 +43,10 @@ app.use("/api/departments", require("./routes/departmentRoutes"));
 app.use("/api/attendance", require("./routes/attendanceRoutes"));
 
 // ================================
-// TEST ROUTE
+// Health route
 // ================================
 
-app.get("/", (req, res) => {
+app.get("/api/health", (req, res) => {
   res.json({
     success: true,
     message: "Attendance ERP API is running",

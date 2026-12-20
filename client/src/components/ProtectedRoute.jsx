@@ -6,7 +6,12 @@ const ProtectedRoute = ({ roles }) => {
   const { user, loading, isAuthenticated } = useAuth();
 
   if (loading) {
-    return <div>Loading...</div>;
+    return (
+      <div className="loading-container" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="spinner"></div>
+        <p style={{ marginTop: '1rem', color: '#6b7280' }}>Loading session...</p>
+      </div>
+    );
   }
 
   if (!isAuthenticated) {

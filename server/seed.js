@@ -1,9 +1,10 @@
 const mongoose = require('mongoose');
+const path = require('path');
 const dotenv = require('dotenv');
 const bcrypt = require('bcryptjs');
 const dns = require('dns');
 
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
 dns.setServers(['8.8.8.8', '8.8.4.4']);
 
 // Assuming models are defined in these paths
@@ -30,9 +31,9 @@ const seedDB = async () => {
     ]);
     const [csDept, ecDept, meDept] = depts;
 
-    // Use plain text passwords here; the User schema pre-save hook hashes them automatically.
     const adminPassword = 'admin123';
     const defaultPassword = 'password123';
+    const defaultPasswordHash = await bcrypt.hash(defaultPassword, 10);
 
     // 4. Create admin user
     const adminUser = await User.create({
@@ -44,36 +45,42 @@ const seedDB = async () => {
 
     // 5. Create teachers
     const teachers = await User.insertMany([
-      { name: 'CS Teacher', email: 'csteacher@erp.com', password: defaultPassword, role: 'teacher', department: csDept._id },
-      { name: 'EC Teacher', email: 'ecteacher@erp.com', password: defaultPassword, role: 'teacher', department: ecDept._id }
+      { name: 'CS Teacher', email: 'csteacher@erp.com', password: defaultPasswordHash, role: 'teacher', department: csDept._id },
+      { name: 'EC Teacher', email: 'ecteacher@erp.com', password: defaultPasswordHash, role: 'teacher', department: ecDept._id }
     ]);
 
     // 6. Create students (2 per dept)
     const students = await User.insertMany([
-      { name: 'Student CS 1', email: 'scs1@erp.com', password: defaultPassword, role: 'student', department: csDept._id, enrollmentNo: 'CS001' },
-      { name: 'Student CS 2', email: 'scs2@erp.com', password: defaultPassword, role: 'student', department: csDept._id, enrollmentNo: 'CS002' },
-      { name: 'Student EC 1', email: 'sec1@erp.com', password: defaultPassword, role: 'student', department: ecDept._id, enrollmentNo: 'EC001' },
-      { name: 'Student EC 2', email: 'sec2@erp.com', password: defaultPassword, role: 'student', department: ecDept._id, enrollmentNo: 'EC002' },
-      { name: 'Student ME 1', email: 'sme1@erp.com', password: defaultPassword, role: 'student', department: meDept._id, enrollmentNo: 'ME001' },
-      { name: 'Student ME 2', email: 'sme2@erp.com', password: defaultPassword, role: 'student', department: meDept._id, enrollmentNo: 'ME002' }
+      { name: 'Student CS 1', email: 'scs1@erp.com', password: defaultPasswordHash, role: 'student', department: csDept._id, enrollmentNo: 'CS001', phone: '9876543210' },
+      { name: 'Student CS 2', email: 'scs2@erp.com', password: defaultPasswordHash, role: 'student', department: csDept._id, enrollmentNo: 'CS002', phone: '9876543211' },
+      { name: 'Student EC 1', email: 'sec1@erp.com', password: defaultPasswordHash, role: 'student', department: ecDept._id, enrollmentNo: 'EC001', phone: '9876543212' },
+      { name: 'Student EC 2', email: 'sec2@erp.com', password: defaultPasswordHash, role: 'student', department: ecDept._id, enrollmentNo: 'EC002', phone: '9876543213' },
+      { name: 'Student ME 1', email: 'sme1@erp.com', password: defaultPasswordHash, role: 'student', department: meDept._id, enrollmentNo: 'ME001', phone: '9876543214' },
+      { name: 'Student ME 2', email: 'sme2@erp.com', password: defaultPasswordHash, role: 'student', department: meDept._id, enrollmentNo: 'ME002', phone: '9876543215' }
     ]);
 
-    // 7. Create 30 days of sample attendance
+    // 7. Create 30 days of sample attendance (normalized to UTC midnight)
     const attendanceRecords = [];
-    const statuses = ['present', 'absent', 'late'];
-    const now = new Date();
+    // Weighted distribution: 75% present, 15% late, 10% absent
+    const statusPool = [
+      'present', 'present', 'present', 'present', 'present', 'present', 'present', 'present',
+      'late', 'late',
+      'absent'
+    ];
+    const today = new Date();
     
     for (let i = 0; i < 30; i++) {
-      const date = new Date(now);
-      date.setDate(date.getDate() - i);
+      // Create UTC midnight for day
+      const recordDate = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() - i, 0, 0, 0, 0));
       
       students.forEach(student => {
-        const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
+        const randomStatus = statusPool[Math.floor(Math.random() * statusPool.length)];
         attendanceRecords.push({
           student: student._id,
           department: student.department,
-          date: date,
+          date: recordDate,
           status: randomStatus,
+          remarks: randomStatus === 'late' ? 'Traffic delay' : (randomStatus === 'absent' ? 'Sick leave' : ''),
           markedBy: adminUser._id
         });
       });
@@ -83,10 +90,10 @@ const seedDB = async () => {
     
     console.log(`Successfully seeded:`);
     console.log(`- 3 Departments`);
-    console.log(`- 1 Admin`);
-    console.log(`- 2 Teachers`);
-    console.log(`- 6 Students`);
-    console.log(`- ${attendanceRecords.length} Attendance Records`);
+    console.log(`- 1 Admin (admin@erp.com / admin123)`);
+    console.log(`- 2 Teachers (csteacher@erp.com, ecteacher@erp.com / password123)`);
+    console.log(`- 6 Students (scs1@erp.com, etc. / password123)`);
+    console.log(`- ${attendanceRecords.length} Attendance Records (Normalized UTC Dates)`);
 
     process.exit(0);
   } catch (error) {
